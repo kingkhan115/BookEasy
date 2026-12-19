@@ -35,10 +35,10 @@ class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_
                 owner_chat_id INTEGER,
                 bot_token TEXT NOT NULL DEFAULT '',
                 connect_code TEXT NOT NULL DEFAULT '',
-                sync_enabled INTEGER NOT NULL DEFAULT 0,
-                sync_url TEXT NOT NULL DEFAULT '',
-                sync_slug TEXT NOT NULL DEFAULT '',
-                sync_key TEXT NOT NULL DEFAULT '',
+                sync_enabled INTEGER NOT NULL DEFAULT 1,
+                sync_url TEXT NOT NULL DEFAULT 'https://bookeasy.khansherali5426.workers.dev',
+                sync_slug TEXT NOT NULL DEFAULT 'mysalon',
+                sync_key TEXT NOT NULL DEFAULT 'lFAWjkdAixrB8kUnoX_cozpe',
                 last_sync_at INTEGER NOT NULL DEFAULT 0,
                 updated_at INTEGER NOT NULL DEFAULT 0
             )"""

@@ -17,4 +17,4 @@ crons = ["*/5 * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "bookeasy-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "1c35d7f3-57d9-4044-8670-c35a8661550c"
