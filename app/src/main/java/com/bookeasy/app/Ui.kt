@@ -292,8 +292,8 @@ private fun DashboardScreen(
 ) {
     val s = controller.settings
     val today = Core.nowLocal(s.timezone).toLocalDate().toString()
-    val weekEnd = LocalDate.now().plusDays(7).toString()
-    val monthPrefix = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM"))
+    val weekEnd = LocalDate.parse(today).plusDays(7).toString()
+    val monthPrefix = today.take(7)
     val all = controller.bookings.filter { !it.deleted }
     val todayList = all.filter { it.date == today }.sortedBy { it.time }
     val todayCount = todayList.count { it.isActive }
@@ -347,6 +347,17 @@ private fun DashboardScreen(
         } else {
             todayList.forEach { b ->
                 BookingCard(controller, b, showDate = false, onMessage = onMessage)
+            }
+        }
+
+        val upcomingList = all
+            .filter { it.isActive && it.date > today }
+            .sortedWith(compareBy<Booking> { it.date }.thenBy { it.time })
+            .take(5)
+        if (upcomingList.isNotEmpty()) {
+            Text("Upcoming Bookings", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink)
+            upcomingList.forEach { b ->
+                BookingCard(controller, b, showDate = true, onMessage = onMessage)
             }
         }
 

@@ -180,9 +180,12 @@ function parseQuery(qs) {
         out.filters.push({ col: k, op: 'in', val: inner.split(',') });
       } else {
         // decode %2C etc already done; booleans stored as 0/1
+        // NOTE: digit strings ko Number mat banao — D1 me JS number REAL bind hota hai
+        // (8564063494 -> 8564063494.0) jisse TEXT phone column match nahi karta tha
+        // aur "/my" bookings empty aa rahi thi. Typed columns ki affinity
+        // (INTEGER/REAL) string ko khud convert kar deti hai, isliye string hi rakho.
         if (val === 'true') val = 1;
         else if (val === 'false') val = 0;
-        else if (/^-?\d+(\.\d+)?$/.test(val)) val = Number(val);
         out.filters.push({ col: k, op, val });
       }
     }
