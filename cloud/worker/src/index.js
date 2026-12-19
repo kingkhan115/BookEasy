@@ -311,6 +311,7 @@ function settingsRow(slug, key, s, updatedAt) {
   return {
     slug,
     business_name: str(s.business_name, 'My Business').slice(0, 80) || 'My Business',
+    business_type: str(s.business_type, 'Salon').slice(0, 30) || 'Salon',
     owner_name: str(s.owner_name).slice(0, 60),
     phone: str(s.phone).slice(0, 20),
     address: str(s.address).slice(0, 200),
@@ -334,7 +335,7 @@ function settingsRow(slug, key, s, updatedAt) {
 }
 function tenantSettingsOut(t) {
   return {
-    business_name: t.business_name, owner_name: t.owner_name, phone: t.phone, address: t.address,
+    business_name: t.business_name, business_type: t.business_type || 'Salon', owner_name: t.owner_name, phone: t.phone, address: t.address,
     currency: t.currency, timezone: t.timezone, work_start: t.work_start, work_end: t.work_end,
     work_days: t.work_days, slot_minutes: t.slot_minutes, lead_minutes: t.lead_minutes,
     auto_confirm: t.auto_confirm, review_link: t.review_link, review_delay_minutes: t.review_delay_minutes,
@@ -599,7 +600,7 @@ async function handleApi(request, env, url) {
       const services = await sb.select('services', `tenant_slug=eq.${q(slug)}&active=eq.true&deleted=eq.false&order=name.asc&select=*`);
       const now = localDateTimeParts(tzOf(tenant));
       return json({
-        slug: tenant.slug, business_name: tenant.business_name, address: tenant.address, phone: tenant.phone,
+        slug: tenant.slug, business_name: tenant.business_name, business_type: tenant.business_type || 'Salon', address: tenant.address, phone: tenant.phone,
         currency: tenant.currency, work_days: workDaysList(tenant), work_start: tenant.work_start, work_end: tenant.work_end,
         slot_minutes: tenant.slot_minutes, timezone: tenant.timezone, today: now.date,
         max_date: addDaysIso(now.date, MAX_DAYS_AHEAD),

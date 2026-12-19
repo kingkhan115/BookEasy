@@ -118,6 +118,11 @@
         <div class="code" id="doneCode"></div>
         <div class="summary" id="doneSummary"></div>
         <button class="btn ghost" id="bookAnother" style="margin-top:14px">Book another appointment</button>
+        <a class="btn ghost" id="waShare" style="margin-top:8px;text-decoration:none;text-align:center;display:block" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
+        <div style="margin-top:14px;text-align:center">
+          <p class="muted" style="margin-bottom:8px">Shop QR — scan karke booking page kholo</p>
+          <img id="qrImg" alt="Booking QR" style="width:180px;height:180px;border-radius:12px;border:1px solid #e2e8f0;background:#fff" />
+        </div>
       </div>
     </div>
 
@@ -129,6 +134,12 @@
         <button class="btn" id="myBtn" style="width:auto;margin-top:0;padding:12px 18px">Check</button>
       </div>
       <div id="myList"></div>
+    </div>
+    <div class="card" id="qrCard">
+      <h2>Shop QR code</h2>
+      <p class="lead">Is QR ko counter par rakhein — customer scan karke khud available slot book karega. Jo slot booked hai wo automatically hide rahega.</p>
+      <div style="text-align:center"><img id="shopQrImg" alt="Shop booking QR" style="width:200px;height:200px;border-radius:12px;border:1px solid #e2e8f0;background:#fff" /></div>
+      <a class="btn ghost" id="waShareMain" style="margin-top:12px;text-decoration:none;text-align:center;display:block" href="#" target="_blank" rel="noopener">Share booking link on WhatsApp</a>
     </div>
     <footer>Powered by BookEasy</footer>
   </main>
@@ -169,9 +180,12 @@
     const info = state.info;
     document.title = 'Book — ' + info.business_name;
     $('bizName').textContent = info.business_name;
-    $('bizAddr').textContent = info.address || '';
+    $('bizAddr').textContent = [info.business_type, info.address].filter(Boolean).join(' • ') || '';
     $('bizPhone').textContent = info.phone ? '📞 ' + info.phone : '';
     renderServices();
+    const pageLink = location.origin + location.pathname;
+    $('shopQrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=' + encodeURIComponent(pageLink);
+    $('waShareMain').href = 'https://wa.me/?text=' + encodeURIComponent('Namaste! ' + (info.business_name || 'Business') + ' me appointment book karne ke liye yahan click karein: ' + pageLink);
     show(1);
   }
   function fail(msg) {
@@ -271,6 +285,10 @@
       '📞 ' + esc(b.customer_phone) + '<br>' +
       '💰 ' + esc(money(b.price, state.info.currency || '₹')) + '<br>' +
       'Status: <span class="badge ' + esc(b.status) + '">' + (confirmed ? 'Confirmed' : 'Pending') + '</span>';
+    const pageLink = location.origin + location.pathname;
+    const shareMsg = 'Namaste! ' + (state.info.business_name || 'Business') + ' me appointment book karne ke liye yahan click karein: ' + pageLink;
+    $('waShare').href = 'https://wa.me/?text=' + encodeURIComponent(shareMsg);
+    $('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=' + encodeURIComponent(pageLink);
     show(4);
   }
 

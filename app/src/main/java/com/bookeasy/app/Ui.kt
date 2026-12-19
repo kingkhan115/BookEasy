@@ -856,10 +856,10 @@ private fun SettingsScreen(controller: AppController, onMessage: (String) -> Uni
             val link = draft.publicLink
             if (link.isNotBlank()) {
                 Surface(color = Color(0xFFF0FDFA), shape = RoundedCornerShape(12.dp)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Customer booking link", fontSize = 11.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Customer booking link (QR scan / share)", fontSize = 11.sp, color = Muted, fontWeight = FontWeight.SemiBold)
                         Text(link, fontSize = 12.sp, color = Color(0xFF115E59), fontFamily = FontFamily.Monospace)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                             OutlinedButton(
                                 onClick = {
                                     clipboard.setText(AnnotatedString(link))
@@ -869,13 +869,28 @@ private fun SettingsScreen(controller: AppController, onMessage: (String) -> Uni
                                 modifier = Modifier.height(32.dp),
                             ) { Text("Copy", fontSize = 12.sp) }
                             OutlinedButton(
-                                onClick = {
-                                    try { uriHandler.openUri(link) } catch (_: Exception) { }
-                                },
+                                onClick = { try { uriHandler.openUri(link) } catch (_: Exception) { } },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                                 modifier = Modifier.height(32.dp),
                             ) { Text("Open", fontSize = 12.sp) }
+                            OutlinedButton(
+                                onClick = {
+                                    val msg = "Namaste! ${draft.businessName} me appointment book karne ke liye yahan click karein: $link"
+                                    try { uriHandler.openUri("https://wa.me/?text=${Uri.encode(msg)}") } catch (_: Exception) { }
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                                modifier = Modifier.height(32.dp),
+                            ) { Text("WhatsApp", fontSize = 12.sp, color = Color(0xFF15803D)) }
+                            OutlinedButton(
+                                onClick = {
+                                    val qr = "https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${Uri.encode(link)}"
+                                    try { uriHandler.openUri(qr) } catch (_: Exception) { }
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                                modifier = Modifier.height(32.dp),
+                            ) { Text("QR Code", fontSize = 12.sp) }
                         }
+                        Text("QR Code button se QR image khulegi — ise print karke counter par rakho, customer scan karke khud slot book karega.", fontSize = 11.sp, color = Muted)
                     }
                 }
             }
@@ -897,16 +912,27 @@ private fun SettingsScreen(controller: AppController, onMessage: (String) -> Uni
 
         SectionCard("🏠 Business profile") {
             FormField("Business name", draft.businessName, { draft = draft.copy(businessName = it) })
+            Text("Business type", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BUSINESS_TYPES.forEach { t ->
+                    FilterChip(
+                        selected = draft.businessType == t,
+                        onClick = { draft = draft.copy(businessType = t) },
+                        label = { Text(t, fontSize = 12.sp) },
+                    )
+                }
+            }
             FormField("Owner name", draft.ownerName, { draft = draft.copy(ownerName = it) })
-            FormField("Phone", draft.phone, { draft = draft.copy(phone = it) }, keyboardType = KeyboardType.Phone)
+            FormField("Phone / WhatsApp number", draft.phone, { draft = draft.copy(phone = it) }, keyboardType = KeyboardType.Phone)
             FormField("Address", draft.address, { draft = draft.copy(address = it) })
             FormField("Currency symbol", draft.currency, { draft = draft.copy(currency = it.take(3)) })
         }
 
-        SectionCard("🕒 Hours & booking rules") {
+        SectionCard("🕒 Shop hours & booking rules") {
+            Text("Shop open/close time — isi window me slots dikhte hain. Jo slot pehle se booked hai wo customer ko nahi dikhega.", fontSize = 11.sp, color = Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FormField("Opens (HH:MM)", draft.workStart, { draft = draft.copy(workStart = it) }, Modifier.weight(1f))
-                FormField("Closes (HH:MM)", draft.workEnd, { draft = draft.copy(workEnd = it) }, Modifier.weight(1f))
+                FormField("Shop opens (HH:MM)", draft.workStart, { draft = draft.copy(workStart = it) }, Modifier.weight(1f))
+                FormField("Shop closes (HH:MM)", draft.workEnd, { draft = draft.copy(workEnd = it) }, Modifier.weight(1f))
             }
             Text("Working days", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.SemiBold)
             val selectedDays = Core.workDays(draft.workDays)

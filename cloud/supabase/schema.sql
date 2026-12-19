@@ -6,6 +6,7 @@
 create table if not exists tenants (
   slug text primary key,
   business_name text not null default '',
+  business_type text not null default 'Salon',
   owner_name text not null default '',
   phone text not null default '',
   address text not null default '',

@@ -17,6 +17,7 @@ object SyncEngine {
 
     private fun settingsToJson(s: TenantSettings): JSONObject = JSONObject().apply {
         put("business_name", s.businessName)
+        put("business_type", s.businessType)
         put("owner_name", s.ownerName)
         put("phone", s.phone)
         put("address", s.address)
@@ -160,6 +161,7 @@ object SyncEngine {
         if (remoteUpdatedAt <= local.updatedAt || remoteUpdatedAt <= 0L) return
         val merged = local.copy(
             businessName = str(o, "business_name", local.businessName),
+            businessType = str(o, "business_type", local.businessType),
             ownerName = str(o, "owner_name", local.ownerName),
             phone = str(o, "phone", local.phone),
             address = str(o, "address", local.address),

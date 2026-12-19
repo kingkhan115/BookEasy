@@ -44,8 +44,11 @@ val STATUS_LABELS = mapOf(
     "no_show" to "No-show",
 )
 
+val BUSINESS_TYPES = listOf("Salon", "Clinic", "Gym", "Coaching", "Spa", "Repair", "Other")
+
 data class TenantSettings(
     val businessName: String = "My Business",
+    val businessType: String = "Salon",
     val ownerName: String = "",
     val phone: String = "",
     val address: String = "",

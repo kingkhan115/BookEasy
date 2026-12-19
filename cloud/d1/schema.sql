@@ -3,6 +3,7 @@
 CREATE TABLE IF NOT EXISTS tenants (
   slug TEXT PRIMARY KEY,
   business_name TEXT NOT NULL DEFAULT '',
+  business_type TEXT NOT NULL DEFAULT 'Salon',
   owner_name TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '',
   address TEXT NOT NULL DEFAULT '',

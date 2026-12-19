@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Local offline-first SQLite database (source of truth on the phone). */
-class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, 1) {
+class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, 2) {
 
     companion object {
         const val DB_NAME = "bookeasy.db"
@@ -18,6 +18,7 @@ class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_
             """CREATE TABLE settings(
                 id INTEGER PRIMARY KEY,
                 business_name TEXT NOT NULL DEFAULT 'My Business',
+                business_type TEXT NOT NULL DEFAULT 'Salon',
                 owner_name TEXT NOT NULL DEFAULT '',
                 phone TEXT NOT NULL DEFAULT '',
                 address TEXT NOT NULL DEFAULT '',
@@ -81,12 +82,17 @@ class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_
         db.execSQL("CREATE INDEX idx_bookings_date ON bookings(date)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            try { db.execSQL("ALTER TABLE settings ADD COLUMN business_type TEXT NOT NULL DEFAULT 'Salon'") } catch (_: Exception) {}
+        }
+    }
 
     // ------------------------------------------------------------ settings
 
     private fun readSettings(c: Cursor): TenantSettings = TenantSettings(
         businessName = c.getString(c.getColumnIndexOrThrow("business_name")),
+        businessType = c.getString(c.getColumnIndexOrThrow("business_type")),
         ownerName = c.getString(c.getColumnIndexOrThrow("owner_name")),
         phone = c.getString(c.getColumnIndexOrThrow("phone")),
         address = c.getString(c.getColumnIndexOrThrow("address")),
@@ -127,6 +133,7 @@ class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_
         val cv = ContentValues().apply {
             put("id", 1)
             put("business_name", s.businessName)
+            put("business_type", s.businessType)
             put("owner_name", s.ownerName)
             put("phone", s.phone)
             put("address", s.address)
