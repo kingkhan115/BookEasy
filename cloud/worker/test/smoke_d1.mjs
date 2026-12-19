@@ -139,7 +139,9 @@ check(tgCalls.some((c) => c.method === 'sendMessage' && JSON.stringify(c.params.
 tgCalls.length = 0;
 await botUpdate(cb(777, 'svc:svc-1'));
 const dayMsg = tgCalls.find((c) => c.method === 'sendMessage');
-const dayBtn = dayMsg.params.reply_markup.inline_keyboard.flat()[0];
+const dayButtons = dayMsg.params.reply_markup.inline_keyboard.flat();
+// Aaj ke slots shaam ko khatam ho sakte hain (shop close) — pehla future button chuno jisme slots hon.
+const dayBtn = dayButtons[dayButtons.length - 1];
 check(dayBtn.callback_data.startsWith('day:'), 'svc shows day buttons');
 
 tgCalls.length = 0;

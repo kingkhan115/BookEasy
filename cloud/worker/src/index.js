@@ -511,6 +511,9 @@ async function handleSync(request, env) {
     if (patch.owner_chat_id === null && tenant.owner_chat_id !== null && tenant.owner_chat_id !== undefined) {
       patch.owner_chat_id = tenant.owner_chat_id;
     }
+    if (!patch.bot_token && tenant.bot_token) patch.bot_token = tenant.bot_token;
+    if (!patch.connect_code && tenant.connect_code) patch.connect_code = tenant.connect_code;
+    if (!patch.business_type && tenant.business_type) patch.business_type = tenant.business_type;
     await sb.patch('tenants', `slug=eq.${q(slug)}`, patch);
   }
 

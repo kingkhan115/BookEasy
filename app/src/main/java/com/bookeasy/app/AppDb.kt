@@ -7,10 +7,13 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Local offline-first SQLite database (source of truth on the phone). */
-class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, 2) {
+class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, 3) {
 
     companion object {
         const val DB_NAME = "bookeasy.db"
+        const val DEFAULT_SYNC_URL = "https://bookeasy.khansherali5426.workers.dev"
+        const val DEFAULT_SYNC_SLUG = "mysalon"
+        const val DEFAULT_SYNC_KEY = "lFAWjkdAixrB8kUnoX_cozpe"
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -86,6 +89,17 @@ class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_
         if (oldVersion < 2) {
             try { db.execSQL("ALTER TABLE settings ADD COLUMN business_type TEXT NOT NULL DEFAULT 'Salon'") } catch (_: Exception) {}
         }
+        if (oldVersion < 3) {
+            // Auto-connect migration: purani installs me blank sync fields ko live cloud se bhar do,
+            // taaki user ko Worker URL / slug / key manually nahi bharna pade.
+            try {
+                db.execSQL("UPDATE settings SET sync_url=? WHERE sync_url='' OR sync_url IS NULL", arrayOf<Any>(DEFAULT_SYNC_URL))
+                db.execSQL("UPDATE settings SET sync_slug=? WHERE sync_slug='' OR sync_slug IS NULL", arrayOf<Any>(DEFAULT_SYNC_SLUG))
+                db.execSQL("UPDATE settings SET sync_key=? WHERE sync_key='' OR sync_key IS NULL", arrayOf<Any>(DEFAULT_SYNC_KEY))
+                db.execSQL("UPDATE settings SET sync_enabled=1 WHERE id=1")
+                db.execSQL("UPDATE settings SET business_type='Salon' WHERE business_type='' OR business_type IS NULL")
+            } catch (_: Exception) {}
+        }
     }
 
     // ------------------------------------------------------------ settings
@@ -118,8 +132,23 @@ class AppDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_
     )
 
     fun loadSettings(): TenantSettings {
+        var existing: TenantSettings? = null
         readableDatabase.query("settings", null, "id=1", null, null, null, null).use { c ->
-            if (c.moveToFirst()) return readSettings(c)
+            if (c.moveToFirst()) existing = readSettings(c)
+        }
+        val loaded = existing
+        if (loaded != null) {
+            // Background auto-connect: agar purani install me sync fields blank hain
+            // to live Cloudflare defaults auto-bhar do (user ko kuch type nahi karna).
+            val fixed = loaded.copy(
+                businessType = loaded.businessType.ifBlank { "Salon" },
+                syncEnabled = true,
+                syncUrl = loaded.syncUrl.ifBlank { DEFAULT_SYNC_URL },
+                syncSlug = loaded.syncSlug.ifBlank { DEFAULT_SYNC_SLUG },
+                syncKey = loaded.syncKey.ifBlank { DEFAULT_SYNC_KEY },
+            )
+            if (fixed != loaded) saveSettings(fixed)
+            return fixed
         }
         val defaults = TenantSettings(
             connectCode = Core.newConnectCode(),

@@ -841,11 +841,11 @@ private fun SettingsScreen(controller: AppController, onMessage: (String) -> Uni
     ) {
         SyncBanner(controller, null)
 
-        SectionCard("☁️ Cloud Sync — free setup") {
+        SectionCard("☁️ Cloud Sync — auto-connected") {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f)) {
                     Text("Online mode", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text("Off rakho to app pura offline chalta hai", fontSize = 11.sp, color = Muted)
+                    Text("Auto-connected hai — background me sync hota hai. Off = pura offline", fontSize = 11.sp, color = Muted)
                 }
                 Switch(checked = draft.syncEnabled, onCheckedChange = { draft = draft.copy(syncEnabled = it) })
             }
@@ -905,7 +905,7 @@ private fun SettingsScreen(controller: AppController, onMessage: (String) -> Uni
             }
             controller.syncError?.let { Text("⚠️ $it", fontSize = 12.sp, color = Color(0xFFB91C1C)) }
             Text(
-                "Setup guide project ke README.md me hai: Supabase (free database) + Cloudflare Worker (free serverless). Jab tak configure nahi karte, app offline kaam karta rahega.",
+                "Cloud pehle se connected hai (Worker URL / slug / key auto-bhare hue hain). Tumhe kuch bharne ki zaroorat nahi — bas business details save karo, app background me sync kar dega. Internet na ho to bhi app offline chalega, internet aate hi sync ho jayega.",
                 fontSize = 11.sp, color = Muted,
             )
         }

@@ -161,7 +161,7 @@ object SyncEngine {
         if (remoteUpdatedAt <= local.updatedAt || remoteUpdatedAt <= 0L) return
         val merged = local.copy(
             businessName = str(o, "business_name", local.businessName),
-            businessType = str(o, "business_type", local.businessType),
+            businessType = str(o, "business_type", local.businessType).ifBlank { local.businessType },
             ownerName = str(o, "owner_name", local.ownerName),
             phone = str(o, "phone", local.phone),
             address = str(o, "address", local.address),
@@ -176,8 +176,8 @@ object SyncEngine {
             reviewLink = str(o, "review_link", local.reviewLink),
             reviewDelayMinutes = o.optInt("review_delay_minutes", local.reviewDelayMinutes),
             ownerChatId = longOrNull(o, "owner_chat_id") ?: local.ownerChatId,
-            botToken = str(o, "bot_token", local.botToken),
-            connectCode = str(o, "connect_code", local.connectCode),
+            botToken = str(o, "bot_token", local.botToken).ifBlank { local.botToken },
+            connectCode = str(o, "connect_code", local.connectCode).ifBlank { local.connectCode },
             updatedAt = remoteUpdatedAt,
         )
         db.saveSettings(merged)
