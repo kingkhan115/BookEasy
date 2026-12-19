@@ -156,37 +156,137 @@ function zonedToUtcMs(dateStr, hhmm, tz) {
   return guess - tzOffsetMs(new Date(guess), tz);
 }
 
-// ------------------------------------------------------------------ Supabase REST
+// ------------------------------------------------------------------ D1 (Cloudflare SQLite) adapter
+// Implements the small subset of the old Supabase-REST interface used by this worker.
+
+function parseQuery(qs) {
+  const out = { filters: [], order: null, limit: null, select: '*' };
+  for (const part of String(qs || '').split('&')) {
+    if (!part) continue;
+    const i = part.indexOf('=');
+    const k = i >= 0 ? decodeURIComponent(part.slice(0, i)) : part;
+    const v = i >= 0 ? decodeURIComponent(part.slice(i + 1)) : '';
+    if (k === 'select') { out.select = v || '*'; continue; }
+    if (k === 'order') { const [col, dir] = v.split('.'); out.order = { col, dir: dir === 'desc' ? 'DESC' : 'ASC' }; continue; }
+    if (k === 'limit') { out.limit = parseInt(v, 10) || null; continue; }
+    if (k === 'on_conflict') continue;
+    // filter: col=op.value  (eq, neq, gt, gte, lt, lte, in.(...))
+    const m = v.match(/^(eq|neq|gt|gte|lt|lte|in)\.(.*)$/s);
+    if (m) {
+      const op = m[1];
+      let val = m[2];
+      if (op === 'in') {
+        const inner = val.replace(/^\(/, '').replace(/\)$/, '');
+        out.filters.push({ col: k, op: 'in', val: inner.split(',') });
+      } else {
+        // decode %2C etc already done; booleans stored as 0/1
+        if (val === 'true') val = 1;
+        else if (val === 'false') val = 0;
+        else if (/^-?\d+(\.\d+)?$/.test(val)) val = Number(val);
+        out.filters.push({ col: k, op, val });
+      }
+    }
+  }
+  return out;
+}
+
+const OP_SQL = { eq: '=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 
 class Sb {
   constructor(env) {
-    this.base = `${String(env.SUPABASE_URL || '').replace(/\/+$/, '')}/rest/v1`;
-    this.key = env.SUPABASE_SERVICE_KEY || '';
+    this.db = env.DB;
   }
-  headers(extra = {}) {
-    return { apikey: this.key, Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json', ...extra };
+  _ensure() {
+    if (!this.db) throw new Error('D1 database binding (DB) is not configured');
   }
-  async req(method, path, { body, prefer } = {}) {
-    if (!this.base.startsWith('http') || !this.key) throw new Error('Supabase is not configured on the Worker');
-    const r = await fetch(`${this.base}/${path}`, {
-      method,
-      headers: this.headers(prefer ? { Prefer: prefer } : {}),
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const text = await r.text();
-    if (!r.ok) throw new Error(`Supabase ${r.status}: ${text.slice(0, 300)}`);
-    if (!text) return null;
-    try { return JSON.parse(text); } catch (_) { return text; }
+  _shapeOut(table, row) {
+    if (!row) return row;
+    if (table === 'chat_state' && typeof row.data === 'string') {
+      try { row.data = JSON.parse(row.data); } catch (_) { row.data = {}; }
+    }
+    return row;
   }
-  select(table, query) { return this.req('GET', `${table}?${query}`); }
-  insert(table, row) { return this.req('POST', table, { body: row, prefer: 'return=representation' }); }
-  upsert(table, rows, conflict) {
-    return this.req('POST', `${table}?on_conflict=${conflict}`, { body: rows, prefer: 'resolution=merge-duplicates,return=representation' });
+  _shapeIn(table, row) {
+    if (!row) return row;
+    const out = { ...row };
+    if (table === 'chat_state' && out.data && typeof out.data === 'object') {
+      out.data = JSON.stringify(out.data);
+    }
+    return out;
   }
-  patch(table, query, fields) {
-    return this.req('PATCH', `${table}?${query}`, { body: fields, prefer: 'return=representation' });
+  async select(table, query) {
+    this._ensure();
+    const q = parseQuery(query);
+    const cols = q.select && q.select !== '*' ? q.select.split(',').map((s) => s.trim()).join(', ') : '*';
+    const where = [];
+    const args = [];
+    for (const f of q.filters) {
+      if (f.op === 'in') {
+        where.push(`${f.col} IN (${f.val.map(() => '?').join(',')})`);
+        args.push(...f.val.map((v) => (v === 'true' ? 1 : v === 'false' ? 0 : v)));
+      } else {
+        where.push(`${f.col} ${OP_SQL[f.op] || '='} ?`);
+        args.push(f.val);
+      }
+    }
+    let sql = `SELECT ${cols} FROM ${table}`;
+    if (where.length) sql += ` WHERE ${where.join(' AND ')}`;
+    if (q.order) sql += ` ORDER BY ${q.order.col} ${q.order.dir}`;
+    if (q.limit) sql += ` LIMIT ${Number(q.limit)}`;
+    const r = await this.db.prepare(sql).bind(...args).all();
+    return ((r && r.results) || []).map((row) => this._shapeOut(table, row));
+  }
+  async insert(table, row) {
+    this._ensure();
+    const shaped = this._shapeIn(table, row);
+    const cols = Object.keys(shaped);
+    const sql = `INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`;
+    await this.db.prepare(sql).bind(...cols.map((c) => norm(shaped[c]))).run();
+    return [row];
+  }
+  async upsert(table, rows, conflict) {
+    this._ensure();
+    const list = Array.isArray(rows) ? rows : [rows];
+    if (!list.length) return [];
+    const conflictCols = String(conflict).split(',').map((s) => s.trim()).filter(Boolean);
+    for (const row of list) {
+      const shaped = this._shapeIn(table, row);
+      const cols = Object.keys(shaped);
+      const updates = cols.filter((c) => !conflictCols.includes(c));
+      const setSql = updates.length ? updates.map((c) => `${c}=excluded.${c}`).join(', ') : `${conflictCols[0]}=${conflictCols[0]}`;
+      const sql = `INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')}) ON CONFLICT(${conflictCols.join(',')}) DO UPDATE SET ${setSql}`;
+      await this.db.prepare(sql).bind(...cols.map((c) => norm(shaped[c]))).run();
+    }
+    return list;
+  }
+  async patch(table, query, fields) {
+    this._ensure();
+    const q = parseQuery(query);
+    const cols = Object.keys(fields);
+    const where = [];
+    const args = cols.map((c) => norm(fields[c]));
+    for (const f of q.filters) {
+      if (f.op === 'in') {
+        where.push(`${f.col} IN (${f.val.map(() => '?').join(',')})`);
+        args.push(...f.val);
+      } else {
+        where.push(`${f.col} ${OP_SQL[f.op] || '='} ?`);
+        args.push(f.val);
+      }
+    }
+    let sql = `UPDATE ${table} SET ${cols.map((c) => `${c}=?`).join(', ')}`;
+    if (where.length) sql += ` WHERE ${where.join(' AND ')}`;
+    await this.db.prepare(sql).bind(...args).run();
+    return null;
   }
 }
+function norm(v) {
+  if (v === undefined) return null;
+  if (v === true) return 1;
+  if (v === false) return 0;
+  return v;
+}
+// Back-compat no-op (old code imported this name in one place? no, but keep safe)
 const q = encodeURIComponent;
 
 async function getTenant(sb, slug) {

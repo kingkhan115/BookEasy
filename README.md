@@ -75,41 +75,44 @@ Pehla sync hi slug ko "claim" karta hai us sync key ke saath. Agar dusra koi wah
 
 ---
 
-## Part 2 — Free cloud setup (ek baar, ~20–30 min)
+## Part 2 — Free cloud setup (ek baar, ~15–25 min) — ZERO VPS
 
-Sab kuch free tier me hai, credit card nahi chahiye. Aapko sirf 3 accounts chahiye: Supabase, Cloudflare, Telegram.
+Sab kuch free tier me, credit card nahi. **Recommended:** Cloudflare Workers + D1 (SQLite DB) — ek hi free account me API + DB + cron + public page. (Firebase Spark me DB milta hai, par Telegram bot/reminders ke liye Blaze/card lagta hai.)
 
-### Step A — Supabase (free Postgres database)
+### Step A — Cloudflare account (free)
 
-1. https://supabase.com par sign up karein → **New project** (name: `bookeasy`, region: Mumbai/Singapore, database password yaad rakhein).
-2. Project banne ke baad left menu **SQL Editor** → **New query** → is repo ki `cloud/supabase/schema.sql` ka poora content paste karke **Run** dabayein. 4 tables banengi: `tenants`, `services`, `bookings`, `chat_state` (RLS ON, koi public policy nahi — sirf service_role key kaam karegi).
-3. **Project Settings → API** (ya Connect → API) se do cheezein copy karein:
-   - `Project URL` → `https://xxxx.supabase.co`
-   - `service_role` secret key (anon key nahi — **service_role** chahiye; ise kabhi app ya public kahin na daalein)
+1. https://dash.cloudflare.com par sign up/login karein (free plan).
+2. **My Profile → API Tokens → Create Token** → "Edit Cloudflare Workers" template use karein → token copy karein.
+3. **Workers & Pages** page par right side me **Account ID** copy karein.
 
-> Free tier: 500 MB DB, 5 GB bandwidth/month. 1–2 salons ke liye kaafi. Note: Supabase free project 7 din bilkul idle rehne par pause ho sakta hai — regular use me (ya dashboard visit) active rehta hai.
+### Step B — D1 database + Worker deploy
 
-### Step B — Cloudflare Worker (free serverless server)
-
-Apne computer par (Node.js 18+ installed ho):
+Apne computer par (Node.js 18+):
 
 ```bash
 cd cloud/worker
-npm install                         # wrangler install hota hai
-npx wrangler login                  # browser me Cloudflare account login (free plan chalega)
-npx wrangler secret put SUPABASE_URL
-#   paste karein: https://xxxx.supabase.co
-npx wrangler secret put SUPABASE_SERVICE_KEY
-#   paste karein: Supabase service_role key
+npm install
+npx wrangler login   # ya env me CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID set karein
+
+# D1 database banao (ek baar)
+npx wrangler d1 create bookeasy-db
+# output me database_id milega — usko cloud/worker/wrangler.toml me paste karo
+
+# schema apply
+npx wrangler d1 execute bookeasy-db --remote --file=../d1/schema.sql
+
+# deploy
 npx wrangler deploy
 ```
 
-Deploy ke baad output me URL milega, jaise:
-`https://bookeasy.<your-subdomain>.workers.dev`
+Deploy ke baad URL milega: `https://bookeasy.<your-subdomain>.workers.dev`
 
-- `wrangler.toml` me pehle se set hai: static assets (`public/`), cron trigger `*/5 * * * *` (har 5 min reminders), aur Worker pehle chalega (`run_worker_first = true`).
-- Worker secrets me kabhi `bot_token` nahi daalna — bot token app ke Settings se sync hokar DB me aata hai.
-- **Test URL:** browser me `https://<worker>/` khulega landing page. `https://<worker>/b/<slug>` app ke Settings me save & sync ke baad hi kaam karega (pehle tenant DB me create hota hai).
+> Note: is phone/Termux par wrangler ka native binary (workerd) supported nahi hai, isliye deploy computer/CI se karein. Code aur D1 schema isi repo me ready hain (`cloud/worker/src/index.js` D1 binding `DB` use karta hai, `cloud/d1/schema.sql`).
+
+(Upar Step B me deploy ho gaya.)
+
+- `wrangler.toml` me static assets (`public/`), cron `*/5 * * * *` (har 5 min reminders), aur `run_worker_first = true` set hai.
+- **Test URL:** `https://<worker>/` landing page. `https://<worker>/b/<slug>` app se pehla sync hone ke baad kaam karega (tenant DB me create hota hai).
 
 ### Step C — App ko cloud se jodein
 
